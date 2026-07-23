@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- Define a clean, colorized Console Appender -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 1. Quiet down the AWS Client & Apache Network engines -->
+    <logger name="software.amazon.awssdk" level="WARN" />
+    <logger name="org.apache.http" level="WARN" />
+    <logger name="io.netty" level="WARN" />
+
+    <!-- 2. Keep Spring Boot infrastructure informative but clean -->
+    <logger name="org.springframework" level="INFO" />
+    <logger name="org.springframework.web" level="INFO" />
+
+    <!-- 3. Keep your custom business logic highly visible -->
+    <logger name="com.sample" level="DEBUG" />
+
+    <!-- Root logger configuration maps everything to your console -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+    </root>
+
+</configuration>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AWS S3 User Dashboard</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; background: #f4f4f9; color: #333; }
+        .box { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 600px; margin-bottom: 20px; }
+        input, select, button { display: block; width: 100%; margin: 10px 0; padding: 8px; box-sizing: border-box; }
+        button { background: #007bff; color: white; border: none; cursor: pointer; font-weight: bold; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #e9ecef; }
+        .delete-btn { background: #dc3545; padding: 5px 10px; width: auto; display: inline; font-size: 12px; }
+        .delete-btn:hover { background: #bd2130; }
+		.update-btn { background: #00bfff; padding: 5px 10px; width: auto; display: inline; font-size: 12px; }
+		.update-btn:hover { background: #0080ff; }
+		
+    </style>
+</head>
+<body>
+
+    <h2>Cloud User Management (AWS S3)</h2>
+
+    <!-- Form to Create User -->
+    <div class="box">
+        <h3>Create New User</h3>
+        <input type="text" id="name" placeholder="Full Name">
+        <input type="email" id="email" placeholder="Email Address">
+        <select id="role">
+            <option value="User">User</option>
+            <option value="Manager">Manager</option>
+            <option value="Admin">Admin</option>
+        </select>
+        <button onclick="createUser()">Upload User to S3</button>
+        <p id="status"></p>
+    </div>
+
+    <!-- Live Data Table -->
+    <div class="box" style="max-width: 800px;">
+        <h3>Live S3 Database Records</h3>
+        <button onclick="loadUsers()" style="background: #28a745; width: auto; display: inline-block; margin-bottom: 10px;">🔄 Refresh Table</button>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="userTableBody">
+                <!-- JavaScript will inject rows here dynamically -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // GET: Fetch users from S3 and populate the table
+        async function loadUsers() {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = "<tr><td colspan='5'>Loading data from AWS...</td></tr>";
+
+            try {
+                const response = await fetch('/api/users');
+                const users = await response.json();
+                
+                tbody.innerHTML = ""; // Clear loader
+                
+                if (users.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='5'>No records found in S3.</td></tr>";
+                    return;
+                }
+
+                users.forEach(user => {
+                    const row = `
+                        <tr>
+                            <td>${user.id}</td>
+                            <td>${user.name}</td>
+                            <td>${user.email}</td>
+                            <td><strong>${user.role}</strong></td>
+                            <td>
+                                <button class="delete-btn" onclick="deleteUser(${user.id})">Delete</button>
+							</td>
+							<td>
+								<button class="update-btn" onclick="showUpdateForm(${user.id})">Update</button>
+                            </td>
+                        </tr>
+						<tr>
+							<td colspan=6>
+								<div id="updateUser${user.id}">
+									<h3>Update User ${user.name}</h3>
+									<input type="text" id="newName${user.id}" placeholder="New Full Name">
+									<input type="email" id="newEmail${user.id}" placeholder="New Email Address">
+									<select id="newRole${user.id}">
+									    <option value="User">User</option>
+									    <option value="Manager">Manager</option>
+									    <option value="Admin">Admin</option>
+									</select>
+									<button onclick="updateUser(${user.id})">Update User on S3</button>
+								</div>
+							</td>
+						</tr>	
+                    `;
+                    tbody.insertAdjacentHTML('beforeend', row);
+					hideUpdateForm(user.id);
+                });
+            } catch (error) {
+                tbody.innerHTML = "<tr><td colspan='5' style='color:red;'>Error connecting to server.</td></tr>";
+            }
+        }
+		
+		async function showUpdateForm(id) {
+			  // Remove any element-specific value, falling back to stylesheets
+			  document.getElementById('updateUser' + id).style.display='';
+			  
+		/*	  document.getElementById('newName' + id).value=document.getElementById('name').va;
+			  document.getElementById('newEmail' + id).value=document.getElementById('email').value;
+			  document.getElementById('newRole' + id).value=document.getElementById('role').value;
+			  */
+		}
+		
+		async function hideUpdateForm(id) {
+			  // Remove any element-specific value, falling back to stylesheets
+			  document.getElementById('updateUser' + id).style.display='none';
+		}
+		
+        // POST: Send new user data to our Spring API
+        async function createUser() {
+            const status = document.getElementById('status');
+            status.innerText = "Uploading...";
+
+            const payload = {
+                id: 0,
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value,
+                role: document.getElementById('role').value,
+                isActive: true
+            };
+
+            try {
+                const response = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                status.innerText = await response.text();
+                status.style.color = "green";
+                
+                // Reset form fields
+                document.getElementById('name').value = "";
+                document.getElementById('email').value = "";
+                
+                // Refresh table immediately to show new user
+                loadUsers();
+            } catch (error) {
+                status.innerText = "Error uploading user.";
+                status.style.color = "red";
+            }
+        }
+
+        // DELETE: Wipe user by ID through our REST interface
+        async function deleteUser(id) {
+            if (!confirm("Are you sure you want to remove this user from S3?")) return;
+
+            try {
+                const response = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+                alert(await response.text());
+                loadUsers(); // Refresh display matrix
+            } catch (error) {
+                alert("Error deleting user.");
+            }
+        }
+
+		// UPDATE: Update User through our REST interface
+		async function updateUser(id) {
+		
+			const status = document.getElementById('status');
+	            status.innerText = "Updating...";
+	
+	            const payload = {
+	                id: id,
+	                name: document.getElementById('newName'	+ id).value,
+	                email: document.getElementById('newEmail' + id).value,
+	                role: document.getElementById('newRole'	+ id).value,
+	                isActive: true
+	            };
+	
+	            try {
+	                const response = await fetch('/api/users/update', {
+	                    method: 'PUT',
+	                    headers: { 'Content-Type': 'application/json' },
+	                    body: JSON.stringify(payload)
+	                });
+	                
+	                status.innerText = await response.text();
+	                status.style.color = "green";
+	                
+	                // Reset form fields and hide the form
+	                document.getElementById('newName' + id).value = "";
+	                document.getElementById('newEmail' + id).value = "";
+					
+					hideUpdateForm();
+	                
+	                // Refresh table immediately to show new user
+	                loadUsers();
+	            } catch (error) {
+	                status.innerText = "Error updating user.";
+	                status.style.color = "red";
+	            }
+		}
+        // Load database automatically on page load
+        window.onload = loadUsers;
+    </script>
+</body>
+</html>
